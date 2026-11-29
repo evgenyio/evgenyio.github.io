@@ -16,6 +16,10 @@ Every project title retains its destination in `href`. Dialogs support Escape, b
 
 ## Assets and provenance
 
+Added 2026-11-29:
+
+- `station-x.jpg`: Secret Agent on air, from the station-x repository's `docs/desktop-secret-agent.jpg`, resized to 1280 × 800.
+
 Captured 2026-10-14, with no private account data:
 
 - `full-and-down.jpg`: level 12 in the Baltic, a bulk carrier at Kiel, captured with headless Chrome in a 1280 × 800 viewport from the deployed game's local copy.
