@@ -24,7 +24,7 @@
      finds where the water takes each mark and what in front of it covers it, and the fragment shader draws
      the figure by its distance to the pen's path in device pixels. The CPU only sets uniforms per frame.
 
-  Budget: 44 rows at desktop width, 30 on phones; 30 fps on coarse pointers; paused when off-screen or in a
+  Budget: 23 rows at desktop width, 19 on phones; 30 fps on coarse pointers; paused when off-screen or in a
   hidden tab; one still frame under prefers-reduced-motion and on software WebGL. No WebGL at all: the sea is
   hidden and the page is just paper. sea.stats() in the console reports the frame gaps and the geometry.
 
@@ -184,8 +184,8 @@
     document.documentElement.setAttribute('data-sea-figure', FIG);
     var V = {
       marks: {
-        rows: 44, rowsPhone: 30,
-        gap: 30, gapPow: 0.62, gapMin: 5.5,
+        rows: 23, rowsPhone: 19,
+        gap: 46, gapPow: 0.62, gapMin: 8.5,
         size: 6.5, sizePow: 0.62, sizeMin: 1.5,
         squash: 0.62, squashPow: 0.5, foreshorten: 1,
         pen: [0.34, 0.34], thin: 0.6, dot: 0.42
@@ -213,7 +213,7 @@
       place: [
         '  float th = (i + 0.5) / uRows;',
         '  i = max(-0.45, i + (hash1(vec2(i * 3.17 + 0.5, col * 1.31)) - 0.5) * mix(0.95, 0.4, th));',
-        '  x += (hash1(vec2(col * 2.71, i * 0.73 + 4.1)) - 0.5) * mix(0.66, 0.24, th) * max(5.5, 30.0 * pow(rowY(i) / uFloor, 0.62));'
+        '  x += (hash1(vec2(col * 2.71, i * 0.73 + 4.1)) - 0.5) * mix(0.66, 0.24, th) * max(8.5, 46.0 * pow(rowY(i) / uFloor, 0.62));'
       ].join('\n'),
       mark: FIG === 'mix' ? [
         '  float pick = patchAt(x, yb, i);',

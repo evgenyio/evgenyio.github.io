@@ -42,7 +42,7 @@ function card(html, out) {
 card(fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8')
   .replace('<head>', `<head>\n<base href="${root}/">`)
   .replace('</head>', `<style>
-  .intro, .work, .projects, .contact, .sea-foot { display: none }
+  .intro, .shelf, .work, .contact, .sea-foot { display: none }
   .hero { height: calc(100vh - ${HEADER}px) }
   .hero > .wrap { padding-top: 72px }
   .hero h1 { font-size: 72px; max-width: 13em }
