@@ -14,7 +14,9 @@
      sits a little off its row, most of all far out, so the rows never read as ruled lines.
      A figure lies flat and stays where it is while the waves pass under it, rocking with them: it tips with
      the slope across, opens on a face turned to the viewer and closes to a line on a back, its strokes
-     thinner where it is foreshortened. A crest in front covers it from below.
+     thinner where it is foreshortened. It is not stiff: it bends with the water like a leaf, bowed on a
+     crest and sagging in a trough, with the shape of the water under it drawn larger than it is, since the
+     real waves are too long to bend so small a figure. A crest in front covers it from below.
 
      The pointer is a boat: a small swell sits under it and moving it sheds a faint wake; a click or a tap
      drops a ring in the next ink. Every visit opens on another stretch of water (?t=<seconds> picks the
@@ -188,7 +190,8 @@
         gap: 46, gapPow: 0.62, gapMin: 8.5,
         size: 6.5, sizePow: 0.62, sizeMin: 1.5,
         squash: 0.62, squashPow: 0.5, foreshorten: 1,
-        pen: [0.34, 0.34], thin: 0.6, dot: 0.42
+        pen: [0.34, 0.34], thin: 0.6, dot: 0.42,
+        bend: 14, bendMax: 0.6, bendSpan: 4
       },
       glsl: [
         /* the patches: still cells on the water, in the rows' perspective; returns the cell's figure, 0 to 3 */
@@ -227,8 +230,10 @@
        a fine stipple. Each row's marks start at their own place, so no columns line up. A mark lies flat on the
        water like a leaf and stays where it is while the waves pass under it: it is drawn where the water takes
        its edges, so it tips with the slope across, opens wide on a face turned to us and closes to a line on a
-       back, and its strokes thin as they are foreshortened, like ink printed on it. A crest in front covers it
-       from below. */
+       back, and its strokes thin as they are foreshortened, like ink printed on it. It bends with the water: the
+       shape of a stretch bendSpan half sizes either side of it, less the tangent at its centre, is laid across
+       the mark bend times larger than to scale, eased off so it never bows more than bendMax of its half size.
+       A crest in front covers it from below. */
     var MK = V.marks;
     var LXE = 1.5 * RING_PX / (1 - 1.5 * RING_PR);
     var HMAX = 1.12;   /* the highest the surface gets: three octaves of noise weighing 0.94 in all, sharpened */
@@ -251,6 +256,7 @@
       'varying vec4 vE;',                                    /* the mark's two half axes, across and up (device px) */
       'varying vec4 vC;',                                    /* colour, and the mark's half size (device px) */
       'varying float vK;',                                   /* where the water in front begins, device px below the mark's centre */
+      'varying vec2 vB;',                                    /* the bend: how far down the water is u² and u³ across the mark (device px) */
       'const float RATE = ' + RATE.toFixed(3) + ', FOAM = ' + FOAM.toFixed(3) + ', FOAMK = ' + FOAMK.toFixed(3) + ', WIDTH = ' + WIDTH.toFixed(3) + ';',
       'const float LAW = ' + LAW.toFixed(1) + ', DRY0 = ' + DRY0.toFixed(3) + ', DRY1 = ' + DRY1.toFixed(3) + ', FADE = ' + FADE.toFixed(3) + ', HAZE = ' + HAZE.toFixed(3) + ';',
       'const float HASCREST = ' + (CREST ? '1.0' : '0.0') + ';',
@@ -259,6 +265,7 @@
       'const float MSIZE = ' + MK.size.toFixed(3) + ', MSIZEP = ' + MK.sizePow.toFixed(3) + ', MSMIN = ' + MK.sizeMin.toFixed(3) + ';',
       'const float SQ0 = ' + MK.squash.toFixed(3) + ', SQP = ' + MK.squashPow.toFixed(3) + ', FORE = ' + MK.foreshorten.toFixed(3) + ';',
       'const float PEN0 = ' + MK.pen[0].toFixed(3) + ', PEN1 = ' + MK.pen[1].toFixed(3) + ';',
+      'const float BENDG = ' + MK.bend.toFixed(3) + ', BENDMAX = ' + MK.bendMax.toFixed(3) + ', BENDK = ' + MK.bendSpan.toFixed(3) + ';',
       /* 2D simplex noise, Ashima Arts / Stefan Gustavson (MIT) */
       'vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }',
       'vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }',
@@ -369,10 +376,18 @@
       '  vec2 e2 = vec2((x - uRes.x * 0.5) * (fy - yb) / yb, clamp(waterY(x, i - dz) - y, -1.3 * s, -0.1 * q * s));',
       /* turned on the water by the variant, if at all */
       '  vec2 a1 = cos(ang) * e1 + sin(ang) * e2, a2 = cos(ang) * e2 - sin(ang) * e1;',
+      /* Bent with the water: across a stretch of BL px either side, the water less its tangent at the mark, as a
+         u² and a u³ term, magnified and eased off by a soft limit that keeps its shape */
+      '  float BL = BENDK * s, w0 = waterY(x - BL, i), w4 = waterY(x + BL, i);',
+      '  float o5 = 0.5 * (waterY(x + 0.5 * BL, i) - waterY(x - 0.5 * BL, i));',
+      '  vec2 bq = vec2(0.5 * (w4 + w0) - y, (0.5 * (w4 - w0) - 2.0 * o5) / 0.75) * BENDG * s / BL;',
+      '  float bm = abs(bq.x) + abs(bq.y), BM = BENDMAX * s, tq = bm / BM;',
+      '  if (bm > 1e-4) bq *= BM * tq / sqrt(1.0 + tq * tq) / bm;',
+      '  float bmax = (abs(bq.x) + abs(bq.y)) * 2.8;',
       /* Hidden lines: the rows in front, where they rise over this mark, cover it from below. A row in front
          that cannot reach as high as its lowest point, even on its highest crest with all the rings under it, is
          not looked at, and nor is any row in front of that one. */
-      '  float ext = 1.1 * (abs(a1.y) + abs(a2.y)), sky = 1e4;',
+      '  float ext = 1.1 * (abs(a1.y) + abs(a2.y)) + bmax, sky = 1e4;',
       '  for (int k = 1; k <= ' + KMAX + '; k++) {',
       '    float j = i + float(k);',
       '    if (j > uRows - 0.5) break;',
@@ -382,20 +397,23 @@
       '  }',
       '  float hw = 0.5 * (PEN0 + PEN1 * t) * WIDTH * uDpr;',   /* the pen's half width, device px: wider in front */
       /* the quad: the figure's box, the pen and a pixel of feather around it; nothing at all for a covered mark */
-      '  vec2 bb = (abs(a1) + abs(a2)) * 1.2 * uDpr + hw * 1.5 + 1.5;',
+      '  vec2 bb = (abs(a1) + abs(a2)) * 1.2 * uDpr + hw * 1.5 + 1.5 + vec2(0.0, bmax * uDpr);',
       '  vec2 off = vec2(mod(corner, 2.0) * 2.0 - 1.0, step(1.5, corner) * 2.0 - 1.0) * bb;',
       '  if (sky < y - ext || s < 0.05) off = vec2(0.0);',
       '  gl_Position = clip(vec2(x, y) + off / uDpr);',
       '  vP = vec4(off, hw, fig);',
       '  vE = vec4(a1, a2) * uDpr;',
       '  vK = (sky - y) * uDpr;',
+      '  vB = bq * uDpr;',
       '  vC = vec4(colr, s * uDpr);',
       '}'
     ].join('\n');
 
     /* Every figure is drawn by its distance to the pen's path, in device pixels, with a pixel of feather. A
        stroke is as wide as ink printed on the leaf would look: the pen's width where the leaf faces us, thinner
-       where it is foreshortened across the stroke, within limits, so none goes faint. */
+       where it is foreshortened across the stroke, within limits, so none goes faint. The figures 0 to 4 are
+       bent with the leaf: a point on the leaf goes down by the bend at its place across the mark, and every
+       stroke is a run of six short straight pieces along the bend, the circle sixteen. */
     var FS = [
       'precision mediump float;',
       'varying vec4 vP;',
@@ -405,31 +423,42 @@
       'const float DOTR = ' + MK.dot.toFixed(3) + ';',            /* a dot's radius, of the figure's half size */
       'const float THIN = ' + (MK.thin || 0.55).toFixed(3) + ';',  /* the thinnest a stroke gets, of the pen */
       'const float ALPHA = ' + ALPHA.toFixed(3) + ';',
+      'varying vec2 vB;',
       'float S, DET, HW;',
+      'vec2 E1, E2;',
       'float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0)); }',
       /* a stroke from a to b, ll half sizes long on the leaf: its distance, less its own half width */
       'float ln(vec2 p, vec2 a, vec2 b, float ll) { return seg(p, a, b) - HW * clamp(DET * ll / max(length(b - a), 1e-3), THIN, 1.0); }',
+      /* where a point on the leaf, in half sizes, is drawn: its place, then the bend at its place across the mark */
+      'vec2 leaf(vec2 q) {',
+      '  vec2 P = q.x * E1 + q.y * E2;',
+      '  float c = clamp(P.x / max(abs(E1.x) + abs(E2.x), 1e-3), -1.4, 1.4);',
+      '  return P + vec2(0.0, c * c * (vB.x + c * vB.y));',
+      '}',
+      /* a stroke on the leaf from A to Z, ll half sizes long */
+      'float bent(vec2 p, vec2 A, vec2 Z, float ll) {',
+      '  float d = 1e3; vec2 P0 = leaf(A);',
+      '  for (int k = 1; k <= 6; k++) { vec2 P1 = leaf(mix(A, Z, float(k) / 6.0)); d = min(d, ln(p, P0, P1, ll / 6.0)); P0 = P1; }',
+      '  return d;',
+      '}',
       V.fsGlsl || '',
       'void main() {',
       '  vec2 p = vP.xy, e1 = vE.xy, e2 = vE.zw;',
       '  float f = vP.w, d;',
-      '  HW = vP.z; S = max(vC.a, 1e-3); DET = abs(e1.x * e2.y - e1.y * e2.x) / S;',
+      '  HW = vP.z; S = max(vC.a, 1e-3); DET = abs(e1.x * e2.y - e1.y * e2.x) / S; E1 = e1; E2 = e2;',
       '  if (f < 0.5) {',                                                     /* 0: a diagonal cross */
-      '    d = min(ln(p, -e1 - e2, e1 + e2, 2.828), ln(p, e2 - e1, e1 - e2, 2.828));',
+      '    d = min(bent(p, vec2(-1.0, -1.0), vec2(1.0, 1.0), 2.828), bent(p, vec2(-1.0, 1.0), vec2(1.0, -1.0), 2.828));',
       '  } else if (f < 1.5) {',                                              /* 1: an upright cross */
-      '    d = min(ln(p, -e1, e1, 2.0), ln(p, -e2, e2, 2.0));',
+      '    d = min(bent(p, vec2(-1.0, 0.0), vec2(1.0, 0.0), 2.0), bent(p, vec2(0.0, -1.0), vec2(0.0, 1.0), 2.0));',
       '  } else if (f < 2.5) {',                                              /* 2: an open rectangle */
-      '    vec2 a = (e1 + e2) * 0.72, b = (e1 - e2) * 0.72;',
-      '    d = min(min(ln(p, a, b, 1.44), ln(p, b, -a, 1.44)), min(ln(p, -a, -b, 1.44), ln(p, -b, a, 1.44)));',
+      '    vec2 a = vec2(0.72, 0.72), b = vec2(0.72, -0.72);',
+      '    d = min(min(bent(p, a, b, 1.44), bent(p, b, -a, 1.44)), min(bent(p, -a, -b, 1.44), bent(p, -b, a, 1.44)));',
       '  } else if (f < 3.5) {',                                              /* 3: an open triangle, point away */
-      '    vec2 A = e2 * 1.1, B = -e2 * 0.75 - e1 * 0.95, C = -e2 * 0.75 + e1 * 0.95;',
-      '    d = min(ln(p, A, B, 2.08), min(ln(p, B, C, 1.9), ln(p, C, A, 2.08)));',
+      '    vec2 A = vec2(0.0, 1.1), B = vec2(-0.95, -0.75), C = vec2(0.95, -0.75);',
+      '    d = min(bent(p, A, B, 2.08), min(bent(p, B, C, 1.9), bent(p, C, A, 2.08)));',
       '  } else if (f < 4.5) {',                                              /* 4: an open circle, lying flat */
-      '    float dt = e1.x * e2.y - e1.y * e2.x;',
-      '    vec2 u = vec2(e2.y * p.x - e2.x * p.y, e1.x * p.y - e1.y * p.x) / dt;',      /* the point on the leaf */
-      '    float L = max(length(u), 1e-3);',
-      '    vec2 n = u / L, g = vec2(e2.y * n.x - e1.y * n.y, e1.x * n.y - e2.x * n.x) / dt;',
-      '    d = abs(L - 0.8) / max(length(g), 1e-4) - HW * clamp(DET / max(length(e2 * n.x - e1 * n.y), 1e-3), THIN, 1.0);',
+      '    d = 1e3; vec2 P0 = leaf(vec2(0.8, 0.0));',
+      '    for (int k = 1; k <= 16; k++) { float an = 6.2832 * float(k) / 16.0; vec2 P1 = leaf(0.8 * vec2(cos(an), sin(an))); d = min(d, ln(p, P0, P1, 0.3121)); P0 = P1; }',
       '  } else if (f < 5.5) {',                                              /* 5: a dot */
       '    d = length(p) - DOTR * length(e1);',
       '  } else if (f < 6.5) {',                                              /* 6: a dash across */
