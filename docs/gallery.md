@@ -8,9 +8,12 @@ Both rows are in the owner's order: oefenschrift, monsieur, station-x, tamagoal,
 
 ## Assets and provenance
 
-Added 2026-11-29:
+Retaken 2026-12-14, after the app's redesign:
 
 - `oefenschrift.jpg`: public A2 listening exercise, oefenschrift.nl/sets/a2-listening-09, in the Dutch interface, captured with headless Chrome at exactly 1280 × 800 with scrollbars hidden.
+
+Added 2026-11-29:
+
 - `tamagoal.jpg`: the Home screen of a local development copy at 1280 × 800, filled with the app's own built-in example day, captured with headless Chrome. The repository is private.
 - `psychologist-bot.svg`: the bot's illustrated diary flow (`docs/images/diary-flow.svg` in the psychologist-bot repository). Two chat messages; the conversation is fictional.
 - `station-x.jpg`: Secret Agent on air, from the station-x repository's `docs/desktop-secret-agent.jpg`, resized to 1280 × 800.
